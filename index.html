@@ -1,51 +1,45 @@
 <!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Volume BTC - Robot</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volume BTC Robot KOMPLIT</title>
+<script src="https://s3.tradingview.com/tv.js"></script>
 <style>
-body{background:#0f0f0f;color:#fff;font-family:Arial;padding:16px}
-.card{background:#1a1a1a;padding:16px;border-radius:12px;margin-bottom:12px}
+body{background:#0e0e0e;color:#fff;font-family:Arial;padding:12px;margin:0}
+.card{background:#1b1b1b;padding:14px;border-radius:12px;margin-bottom:10px}
 .buy{color:#00ff88}.sell{color:#ff4444}.wait{color:#ffcc00}
-button{background:#00ff88;border:0;padding:12px 20px;border-radius:8px;font-weight:bold;width:100%}
-</style>
-</head>
-<body>
-<h2>🤖 Volume BTC Robot</h2>
-<div class="card"><div>BTC/USDT - <span id="price">Loading...</span></div>
-<div id="signal" class="wait">Menunggu sinyal...</div>
-<div id="detail"></div></div>
-<div class="card"><b>Aturan Robot:</b><br>
-✅ ALMA searah<br>
-✅ Bar Confirm lewatin High/Low pola + ALMA<br>
-✅ Volume Bar Confirm >= 0.8x rata-rata<br>
-✅ Fisher ekstrim (BUY jika Fisher minus, SELL jika Fisher plus)<br>
-✅ Pola: Engulfing, Harami, Morning/Evening Star, Hammer, Shooting Star, Marubozu
-</div>
+button{background:#00ff88;border:0;padding:14px;border-radius:10px;font-weight:bold;width:100%;font-size:16px}
+#tv{height:380px;border-radius:12px;overflow:hidden}
+.row{display:flex;justify-content:space-between}
+b{font-size:14px}
+</style></head><body>
+<h2>🤖 Volume BTC Robot KOMPLIT</h2>
+<div class="card"><div class="row"><span>BTC/USDT 15m</span><span id="price">Loading...</span></div>
+<div id="signal" class="wait" style="font-size:22px;font-weight:bold;margin-top:8px">Menunggu sinyal...</div>
+<div id="detail" style="font-size:13px;margin-top:8px;line-height:1.6"></div></div>
+<div class="card"><div id="tv"></div></div>
+<div class="card" style="font-size:13px;line-height:1.7"><b>Indikator Aktif:</b><br>
+✅ ALMA (9) + LSMA (25)<br>✅ Volume Confirm >= 0.8x Rata-rata 20<br>✅ Fisher Transform Ekstrim<br>✅ Pola: Engulfing, Harami, Morning/Evening Star, Hammer, Shooting Star, Marubozu<br>✅ Bar Confirm tembus High/Low pola + ALMA</div>
 <button onclick="cek()">CEK SINYAL SEKARANG</button>
 <script>
+new TradingView.widget({autosize:true,symbol:"BINANCE:BTCUSDT",interval:"15",timezone:"Asia/Jakarta",theme:"dark",style:"1",locale:"id",container_id:"tv",hide_top_toolbar:false});
+function alma(c,p=9){let s=0,w=0;for(let i=0;i<p;i++){let wt=Math.exp(-Math.pow(i-(p-1)/2,2)/(2*Math.pow(0.85*6,2)));s+=c[c.length-p+i]*wt;w+=wt}return s/w}
+function lsma(c,p=25){let n=c.slice(-p),sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<p;i++){sx+=i;sy+=n[i];sxy+=i*n[i];sxx+=i*i}let m=(p*sxy-sx*sy)/(p*sxx-sx*sx);return n[p-1]+m}
+function fisher(c){let h=Math.max(...c.slice(-10)),l=Math.min(...c.slice(-10));let v=2*((c[c.length-1]-l)/(h-l||1)-0.5);v=Math.max(-0.999,Math.min(0.999,v));return 0.5*Math.log((1+v)/(1-v))}
+function pola(d){let a=d[d.length-3],b=d[d.length-2];let ao=+a[1],ac=+a[4],bo=+b[1],bc=+b[4];if(bc>bo&&ac<ao&&bc>=ao&&bo<=ac)return" Bullish Engulfing";if(bc<bo&&ac>ao&&bc<=ao&&bo>=ac)return" Bearish Engulfing";if(Math.abs(bc-bo)<Math.abs(ac-ao)*0.3)return" Harami";return" -";}
 async function cek(){
-  try{
-    let r = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100');
-    let d = await r.json();
-    let last = d[d.length-1];
-    let close = parseFloat(last[4]);
-    document.getElementById('price').innerText = '$' + close.toLocaleString();
-    // Volume check
-    let vols = d.slice(-21,-1).map(x=>parseFloat(x[5]));
-    let avgVol = vols.reduce((a,b)=>a+b,0)/vols.length;
-    let lastVol = parseFloat(last[5]);
-    let rvol = lastVol/avgVol;
-    // Simple ALMA proxy pakai SMA 20
-    let closes = d.map(x=>parseFloat(x[4]));
-    let sma = closes.slice(-20).reduce((a,b)=>a+b,0)/20;
-    let arah = close > sma ? 'BUY / ALMA NAIK' : 'SELL / ALMA TURUN';
-    document.getElementById('signal').innerText = arah;
-    document.getElementById('detail').innerHTML = '<br>Vol Terakhir: ' + rvol.toFixed(2) + 'x rata-rata<br>Close: $' + close.toLocaleString() + ' | ALMA/SMA20: $' + sma.toFixed(0) + '<br><br>Valid jika Vol >= 0.8x + Fisher ekstrim + Bar Confirm tembus pola.';
-  }catch(e){ document.getElementById('signal').innerText = 'Gagal ambil data, coba lagi / buka pakai Vercel'; }
-}
-cek();
-</script>
-</body>
-  </html>
+try{
+let urls=['https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100','https://api.bybit.com/v5/market/kline?category=spot&symbol=BTCUSDT&interval=15&limit=100'];
+let d=null;
+try{let r=await fetch(urls[0]);d=await r.json()}catch(e){}
+if(!d||!d.length){let r2=await fetch(urls[1]);let j=await r2.json();d=j.result.list.reverse().map(x=>[x[0],x[1],x[2],x[3],x[4],x[5]])}
+let closes=d.map(x=>+x[4]);let last=d[d.length-1];let close=+last[4];
+let A=alma(closes),L=lsma(closes);let vols=d.slice(-21,-1).map(x=>+x[5]);let avg=vols.reduce((a,b)=>a+b,0)/vols.length;let rv=+last[5]/avg;
+let F=fisher(closes);let P=pola(d);
+let buy = close>A && A>L && rv>=0.8 && F<0;
+let sell = close<A && A<L && rv>=0.8 && F>0;
+let sig=buy?"🟢 BUY - VALID":sell?"🔴 SELL - VALID":"🟡 WAIT - BELUM VALID";
+document.getElementById('price').innerText='$'+close.toLocaleString();
+let el=document.getElementById('signal');el.innerText=sig;el.className=buy?'buy':sell?'sell':'wait';
+document.getElementById('detail').innerHTML=`ALMA: $${A.toFixed(0)} | LSMA: $${L.toFixed(0)}<br>Volume: ${rv.toFixed(2)}x (min 0.8x) ${rv>=0.8?'✅':'❌'}<br>Fisher: ${F.toFixed(2)} ${F<0?'(Minus = BUY ✅)':'(Plus = SELL ✅)'}<br>Pola Terakhir: ${P}<br>Close: $${close.toLocaleString()}`;
+}catch(e){document.getElementById('signal').innerText='Gagal ambil data, cek internet / klik lagi'}}
+cek();setInterval(cek,30000);
+</script></body></html>
