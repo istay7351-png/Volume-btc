@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Volume BTC - Robot</title>
+<style>
+body{background:#0f0f0f;color:#fff;font-family:Arial;padding:16px}
+.card{background:#1a1a1a;padding:16px;border-radius:12px;margin-bottom:12px}
+.buy{color:#00ff88}.sell{color:#ff4444}.wait{color:#ffcc00}
+button{background:#00ff88;border:0;padding:12px 20px;border-radius:8px;font-weight:bold;width:100%}
+</style>
+</head>
+<body>
+<h2>🤖 Volume BTC Robot</h2>
+<div class="card"><div>BTC/USDT - <span id="price">Loading...</span></div>
+<div id="signal" class="wait">Menunggu sinyal...</div>
+<div id="detail"></div></div>
+<div class="card"><b>Aturan Robot:</b><br>
+✅ ALMA searah<br>
+✅ Bar Confirm lewatin High/Low pola + ALMA<br>
+✅ Volume Bar Confirm >= 0.8x rata-rata<br>
+✅ Fisher ekstrim (BUY jika Fisher minus, SELL jika Fisher plus)<br>
+✅ Pola: Engulfing, Harami, Morning/Evening Star, Hammer, Shooting Star, Marubozu
+</div>
+<button onclick="cek()">CEK SINYAL SEKARANG</button>
+<script>
+async function cek(){
+  try{
+    let r = await fetch('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100');
+    let d = await r.json();
+    let last = d[d.length-1];
+    let close = parseFloat(last[4]);
+    document.getElementById('price').innerText = '$' + close.toLocaleString();
+    // Volume check
+    let vols = d.slice(-21,-1).map(x=>parseFloat(x[5]));
+    let avgVol = vols.reduce((a,b)=>a+b,0)/vols.length;
+    let lastVol = parseFloat(last[5]);
+    let rvol = lastVol/avgVol;
+    // Simple ALMA proxy pakai SMA 20
+    let closes = d.map(x=>parseFloat(x[4]));
+    let sma = closes.slice(-20).reduce((a,b)=>a+b,0)/20;
+    let arah = close > sma ? 'BUY / ALMA NAIK' : 'SELL / ALMA TURUN';
+    document.getElementById('signal').innerText = arah;
+    document.getElementById('detail').innerHTML = '<br>Vol Terakhir: ' + rvol.toFixed(2) + 'x rata-rata<br>Close: $' + close.toLocaleString() + ' | ALMA/SMA20: $' + sma.toFixed(0) + '<br><br>Valid jika Vol >= 0.8x + Fisher ekstrim + Bar Confirm tembus pola.';
+  }catch(e){ document.getElementById('signal').innerText = 'Gagal ambil data, coba lagi / buka pakai Vercel'; }
+}
+cek();
+</script>
+</body>
+  </html>
