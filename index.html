@@ -1,47 +1,56 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Volume BTC Robot KOMPLIT</title>
-<script src="https://s3.tradingview.com/tv.js"></script>
+<script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 body{background:#0e0e0e;color:#fff;font-family:Arial;padding:12px;margin:0}
 .card{background:#1b1b1b;padding:14px;border-radius:12px;margin-bottom:10px}
 .buy{color:#00ff88}.sell{color:#ff4444}.wait{color:#ffcc00}
 button{background:#00ff88;border:0;padding:14px;border-radius:10px;font-weight:bold;width:100%;font-size:16px}
-#tv{height:380px;border-radius:12px;overflow:hidden}
+#tv{height:380px;border-radius:12px;overflow:hidden;background:#000}
 .row{display:flex;justify-content:space-between}
+.legend{font-size:12px;margin-top:6px}
+.dot{font-weight:bold}
 </style></head><body>
 <h2>🤖 Volume BTC Robot KOMPLIT</h2>
 <div class="card"><div class="row"><span>BTC/USDT 15m</span><span id="price">Loading...</span></div>
 <div id="signal" class="wait" style="font-size:22px;font-weight:bold;margin-top:8px">Menunggu sinyal...</div>
 <div id="detail" style="font-size:13px;margin-top:8px;line-height:1.6"></div></div>
-<div class="card"><div id="tv"></div></div>
-<div class="card" style="font-size:13px;line-height:1.7"><b>Indikator Aktif:</b><br>
-✅ ALMA (9) + LSMA (25)<br>✅ Volume Confirm >= 0.8x Rata-rata 20<br>✅ Fisher Transform Ekstrim<br>✅ Pola: Engulfing, Harami, Morning/Evening Star, Hammer, Shooting Star, Marubozu<br>✅ Bar Confirm tembus High/Low pola + ALMA</div>
+<div class="card"><div id="tv"></div>
+<div class="legend"><span class="dot" style="color:#00ff88">— ALMA (9)</span> &nbsp; <span class="dot" style="color:#ffcc00">— LSMA (25)</span> &nbsp; <span style="color:#888">Candle = BTC, Bawah = Volume</span></div></div>
+<div class="card" style="font-size:13px;line-height:1.7"><b>Aturan:</b><br>
+✅ BUY jika Harga > ALMA > LSMA + Volume >= 0.8x + Fisher minus<br>
+✅ SELL jika Harga < ALMA < LSMA + Volume >= 0.8x + Fisher plus<br>
+✅ Bar Confirm tembus High/Low pola + ALMA<br>✅ Pola: Engulfing, Harami, Morning/Evening Star, Hammer, Shooting Star, Marubozu</div>
 <button onclick="cek()">CEK SINYAL SEKARANG</button>
 <script>
-new TradingView.widget({autosize:true,symbol:"BINANCE:BTCUSDT",interval:"15",timezone:"Asia/Jakarta",theme:"dark",style:"1",locale:"id",container_id:"tv"});
-function alma(c,p=9){let s=0,w=0;for(let i=0;i<p;i++){let wt=Math.exp(-Math.pow(i-(p-1)/2,2)/(2*Math.pow(0.85*6,2)));s+=c[c.length-p+i]*wt;w+=wt}return s/w}
-function lsma(c,p=25){let n=c.slice(-p),sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<p;i++){sx+=i;sy+=n[i];sxy+=i*n[i];sxx+=i*i}let m=(p*sxy-sx*sy)/(p*sxx-sx*sx);return n[p-1]+m}
+let chart=null,candleSeries=null,almaSeries=null,lsmaSeries=null,volSeries=null;
+function almaArr(c,p=9){let out=[];for(let j=p-1;j<c.length;j++){let s=0,w=0;for(let i=0;i<p;i++){let wt=Math.exp(-Math.pow(i-(p-1)/2,2)/(2*Math.pow(0.85*6,2)));s+=c[j-p+1+i]*wt;w+=wt}out.push({time:c[j].time,value:s/w})}return out}
+function lsmaArr(c,p=25){let out=[];for(let j=p-1;j<c.length;j++){let n=c.slice(j-p+1,j+1).map(x=>x.close);let sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<p;i++){sx+=i;sy+=n[i];sxy+=i*n[i];sxx+=i*i}let m=(p*sxy-sx*sy)/(p*sxx-sx*sx);out.push({time:c[j].time,value:n[p-1]+m})}return out}
+function almaVal(c,p=9){let s=0,w=0;for(let i=0;i<p;i++){let wt=Math.exp(-Math.pow(i-(p-1)/2,2)/(2*Math.pow(0.85*6,2)));s+=c[c.length-p+i]*wt;w+=wt}return s/w}
+function lsmaVal(c,p=25){let n=c.slice(-p);let sx=0,sy=0,sxy=0,sxx=0;for(let i=0;i<p;i++){sx+=i;sy+=n[i];sxy+=i*n[i];sxx+=i*i}let m=(p*sxy-sx*sy)/(p*sxx-sx*sx);return n[p-1]+m}
 function fisher(c){let h=Math.max(...c.slice(-10)),l=Math.min(...c.slice(-10));let v=2*((c[c.length-1]-l)/(h-l||1)-0.5);v=Math.max(-0.999,Math.min(0.999,v));return 0.5*Math.log((1+v)/(1-v))}
 function pola(d){let a=d[d.length-3],b=d[d.length-2];let ao=+a[1],ac=+a[4],bo=+b[1],bc=+b[4];if(bc>bo&&ac<ao&&bc>=ao&&bo<=ac)return" Bullish Engulfing";if(bc<bo&&ac>ao&&bc<=ao&&bo>=ac)return" Bearish Engulfing";if(Math.abs(bc-bo)<Math.abs(ac-ao)*0.3)return" Harami";return" -";}
 async function cek(){
 try{
 let d=null;
-let urls=[
- 'https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100',
- 'https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100'
-];
-for(let u of urls){ try{let r=await fetch(u);let j=await r.json(); if(j&&j.length>50){d=j;break} }catch(e){} }
-if(!d){ let r=await fetch('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=15'); let j=await r.json(); let k=j.result.XXBTZUSD||j.result.XBTUSD; d=k.slice(-100).map(x=>[x[0],x[1],x[2],x[3],x[4],x[4],x[6]]); }
-let closes=d.map(x=>+x[4]);let last=d[d.length-1];let close=+last[4];
-let A=alma(closes),L=lsma(closes);let vols=d.slice(-21,-1).map(x=>+x[5]);let avg=vols.reduce((a,b)=>a+b,0)/vols.length;let rv=+last[5]/avg;
+let urls=['https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100','https://api.binance.us/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=100'];
+for(let u of urls){try{let r=await fetch(u);let j=await r.json();if(j&&j.length>50){d=j;break}}catch(e){}}
+if(!d){let r=await fetch('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=15');let j=await r.json();let k=j.result.XXBTZUSD||j.result.XBTUSD;d=k.slice(-100).map(x=>[x[0]*1000,x[1],x[2],x[3],x[4],x[4],x[6]])}
+let bars=d.map(x=>({time:Math.floor(+x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4],vol:+x[5]}));
+let closes=bars.map(b=>b.close);
+let last=bars[bars.length-1];
+let A=almaVal(closes),L=lsmaVal(closes);
+let vols=bars.slice(-21,-1).map(b=>b.vol);let avg=vols.reduce((a,b)=>a+b,0)/vols.length;let rv=last.vol/avg;
 let F=fisher(closes);let P=pola(d);
-let buy=close>A&&A>L&&rv>=0.8&&F<0;
-let sell=close<A&&A<L&&rv>=0.8&&F>0;
+let buy=last.close>A&&A>L&&rv>=0.8&&F<0;
+let sell=last.close<A&&A<L&&rv>=0.8&&F>0;
 let sig=buy?"🟢 BUY - VALID":sell?"🔴 SELL - VALID":"🟡 WAIT - BELUM VALID";
-document.getElementById('price').innerText='$'+close.toLocaleString();
+document.getElementById('price').innerText='$'+last.close.toLocaleString();
 let el=document.getElementById('signal');el.innerText=sig;el.className=buy?'buy':sell?'sell':'wait';
-document.getElementById('detail').innerHTML=`ALMA: $${A.toFixed(0)} | LSMA: $${L.toFixed(0)}<br>Volume: ${rv.toFixed(2)}x (min 0.8x) ${rv>=0.8?'✅':'❌'}<br>Fisher: ${F.toFixed(2)}<br>Pola Terakhir: ${P}<br>Close: $${close.toLocaleString()}`;
+document.getElementById('detail').innerHTML=`ALMA: $${A.toFixed(0)} | LSMA: $${L.toFixed(0)}<br>Volume: ${rv.toFixed(2)}x (min 0.8x) ${rv>=0.8?'✅':'❌'}<br>Fisher: ${F.toFixed(2)}<br>Pola Terakhir: ${P}<br>Close: $${last.close.toLocaleString()}`;
+if(!chart){chart=LightweightCharts.createChart(document.getElementById('tv'),{layout:{background:{color:'#000'},textColor:'#ddd'},grid:{vertLines:{color:'#222'},horzLines:{color:'#222'}},width:document.getElementById('tv').clientWidth,height:380,timeScale:{timeVisible:true}});candleSeries=chart.addCandlestickSeries({upColor:'#00ff88',downColor:'#ff4444',wickUpColor:'#00ff88',wickDownColor:'#ff4444'});almaSeries=chart.addLineSeries({color:'#00ff88',lineWidth:2,title:'ALMA'});lsmaSeries=chart.addLineSeries({color:'#ffcc00',lineWidth:2,title:'LSMA'});volSeries=chart.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'vol'});chart.priceScale('vol').applyOptions({scaleMargins:{top:0.85,bottom:0}})}
+candleSeries.setData(bars);almaSeries.setData(almaArr(bars));lsmaSeries.setData(lsmaArr(bars));volSeries.setData(bars.map(b=>({time:b.time,value:b.vol,color:b.close>=b.open?'rgba(0,255,136,0.5)':'rgba(255,68,68,0.5)'})));chart.timeScale().scrollToRealTime();
 }catch(e){document.getElementById('signal').innerText='Gagal ambil data, klik CEK SINYAL lagi'}}
 cek();setInterval(cek,30000);
 </script></body></html>
